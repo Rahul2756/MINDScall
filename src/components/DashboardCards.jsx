@@ -9,6 +9,7 @@ import {
   CheckCircleOutlined as CheckIcon,
   TrendingUp as TrendUpIcon,
   TrendingDown as TrendDownIcon,
+  ListAltOutlined as ListAltIcon,
 } from '@mui/icons-material';
 import { dashboardStats } from '../data/mockData';
 
@@ -17,6 +18,7 @@ const iconMap = {
   Description: DescIcon,
   HourglassEmpty: HourglassIcon,
   CheckCircle: CheckIcon,
+  ListAlt: ListAltIcon,
 };
 
 const DashboardCards = () => {

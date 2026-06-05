@@ -2,16 +2,14 @@ import React, { useState } from 'react';
 import {
   Box, Grid, Card, CardContent, Typography, TextField, InputAdornment,
   Avatar, Chip, Button, Divider, Radio, RadioGroup, FormControlLabel,
-  Snackbar, Alert, Badge, Tooltip, IconButton,
+  Snackbar, Alert
 } from '@mui/material';
 import {
   Search as SearchIcon,
-  Email as EmailIcon,
   CheckCircle as AssignedIcon,
   HourglassEmpty as PendingIcon,
   PersonOff as UnassignedIcon,
   Send as SendIcon,
-  FilterList as FilterIcon,
 } from '@mui/icons-material';
 import { employees } from '../data/mockData';
 

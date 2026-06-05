@@ -17,12 +17,12 @@ import { recentActivities, monthlyData } from '../data/mockData';
 
 const recentColumns = [
   {
-    field: 'user',
+    field: 'assignedTo',
     headerName: 'User',
-    renderCell: (row) => <UserCell avatar={row.avatar} name={row.user} subtitle={row.action} />,
+    renderCell: (row) => <UserCell avatar={row.assignedTo && row.assignedTo !== 'Unassigned' ? row.assignedTo[0] : '?'} name={row.assignedTo} subtitle={row.stage} />,
   },
-  { field: 'item', headerName: 'Item / Idea' },
-  { field: 'date', headerName: 'Date' },
+  { field: 'subId', headerName: 'Item / Idea' },
+  { field: 'lastUpdated', headerName: 'Date' },
   {
     field: 'status',
     headerName: 'Status',
@@ -119,9 +119,9 @@ const Dashboard = () => {
                     contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.12)', fontSize: 12 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
-                  <Bar dataKey="ideas" name="Ideas" fill="#4CAF50" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="proposals" name="Proposals" fill="#2196F3" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="approved" name="Approved" fill="#FF9800" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="submissions" name="Submissions" fill="#4CAF50" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="evaluations" name="Evaluations" fill="#2196F3" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="approvals" name="Approvals" fill="#FF9800" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>

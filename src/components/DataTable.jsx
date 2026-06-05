@@ -123,4 +123,26 @@ export const UserCell = ({ avatar, name, subtitle }) => (
   </Box>
 );
 
+export const SLACell = ({ days, status }) => {
+  if (days === undefined || days === null) return <Typography variant="caption" sx={{ color: '#9E9E9E' }}>N/A</Typography>;
+  
+  let colors = { bg: '#E8F5E9', color: '#2E7D32', text: `${days} Days Left` };
+  if (status === 'warning' || days <= 2 && days >= 0) colors = { bg: '#FFF3E0', color: '#E65100', text: `${days} Days Left` };
+  if (status === 'overdue' || days < 0) colors = { bg: '#FFEBEE', color: '#C62828', text: `${Math.abs(days)} Days Overdue` };
+
+  return (
+    <Chip
+      label={colors.text}
+      size="small"
+      sx={{
+        bgcolor: colors.bg,
+        color: colors.color,
+        fontWeight: 700,
+        fontSize: '0.65rem',
+        height: 22,
+      }}
+    />
+  );
+};
+
 export default DataTable;

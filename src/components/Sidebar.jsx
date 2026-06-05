@@ -13,6 +13,8 @@ import {
   ChevronLeft as ChevronLeftIcon,
   Menu as MenuIcon,
   Business as BusinessIcon,
+  Assessment as ReportsIcon,
+  Settings as SettingsIcon,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import logo from '../assets/logo.png';
@@ -27,6 +29,8 @@ const navItems = [
   { label: 'Evaluation', icon: <EvaluationIcon />, path: '/evaluation' },
   { label: 'Meeting', icon: <MeetingIcon />, path: '/meeting' },
   { label: 'Approval', icon: <ApprovalIcon />, path: '/approval' },
+  { label: 'Reports', icon: <ReportsIcon />, path: '/reports' },
+  { label: 'Settings', icon: <SettingsIcon />, path: '/settings' },
 ];
 
 const Sidebar = ({ open, onToggle }) => {
@@ -153,11 +157,13 @@ const Sidebar = ({ open, onToggle }) => {
                     <ListItemText
                       primary={item.label}
                       primaryTypographyProps={{
-                        fontSize: '0.88rem',
-                        fontWeight: active ? 700 : 400,
-                        color: active ? '#ffffff' : 'rgba(255,255,255,0.65)',
                         noWrap: true,
-                        transition: 'all 0.2s ease',
+                        sx: {
+                          fontSize: '0.88rem',
+                          fontWeight: active ? 700 : 400,
+                          color: active ? '#ffffff' : 'rgba(255,255,255,0.65)',
+                          transition: 'all 0.2s ease',
+                        }
                       }}
                     />
                   )}
