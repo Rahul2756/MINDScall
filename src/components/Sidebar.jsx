@@ -15,6 +15,7 @@ import {
   Business as BusinessIcon,
   Assessment as ReportsIcon,
   Settings as SettingsIcon,
+  AccountBalance as FinanceIcon,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import logo from '../assets/logo.png';
@@ -29,6 +30,7 @@ const navItems = [
   { label: 'Evaluation', icon: <EvaluationIcon />, path: '/evaluation' },
   { label: 'Meeting', icon: <MeetingIcon />, path: '/meeting' },
   { label: 'Approval', icon: <ApprovalIcon />, path: '/approval' },
+  { label: 'Finance Approval', icon: <FinanceIcon />, path: '/finance-approval' },
   { label: 'Reports', icon: <ReportsIcon />, path: '/reports' },
   { label: 'Settings', icon: <SettingsIcon />, path: '/settings' },
 ];

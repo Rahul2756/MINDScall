@@ -7,6 +7,7 @@ import AutoAssignEmail from '../pages/AutoAssignEmail';
 import Evaluation from '../pages/Evaluation';
 import Meeting from '../pages/Meeting';
 import Approval from '../pages/Approval';
+import FinanceApproval from '../pages/FinanceApproval';
 import Reports from '../pages/Reports';
 import Settings from '../pages/Settings';
 import PublicForm from '../pages/PublicForm';
@@ -26,6 +27,7 @@ const AppRoutes = () => {
         <Route path="evaluation" element={<Evaluation />} />
         <Route path="meeting" element={<Meeting />} />
         <Route path="approval" element={<Approval />} />
+        <Route path="finance-approval" element={<FinanceApproval />} />
         <Route path="reports" element={<Reports />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

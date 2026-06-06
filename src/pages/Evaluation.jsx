@@ -112,7 +112,7 @@ const Evaluation = () => {
 
                 {selectedEval.attachments?.length > 0 && (
                   <Grid item xs={12}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Attachments</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Abstract</Typography>
                     <Box sx={{ display: 'flex', gap: 1 }}>
                       {selectedEval.attachments.map((att, i) => (
                         <Chip key={i} icon={<PdfIcon />} label={att.name} variant="outlined" clickable />
@@ -132,7 +132,7 @@ const Evaluation = () => {
                 {selectedEval.status !== 'Approved' && selectedEval.status !== 'Rejected' && (
                   <Grid item xs={12}>
                     <Card sx={{ p: 2, borderRadius: 2, border: '1px solid #E0E0E0', boxShadow: 'none', bgcolor: '#FFFFFF' }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Decision Actions</Typography>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Additional Comments</Typography>
                       <Grid container spacing={1.5}>
                         <Grid item xs={12} sm={4}>
                           <Button fullWidth variant="contained" color="success" onClick={() => setDrawerOpen(false)}>Approve</Button>

@@ -16,7 +16,7 @@ const DiscussionBoard = ({ comments = [], onAddComment }) => {
     <Box sx={{ bgcolor: '#FFFFFF', borderRadius: 2, border: '1px solid #E0E0E0', display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ p: 2, borderBottom: '1px solid #EEEEEE' }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <ChatIcon fontSize="small" sx={{ color: '#546E7A' }} /> Discussions & Comments
+          <ChatIcon fontSize="small" sx={{ color: '#546E7A' }} /> Remarks
         </Typography>
       </Box>
 

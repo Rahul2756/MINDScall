@@ -1,398 +1,413 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useCallback } from 'react';
 import {
-  Box, Grid, Card, CardContent, Typography, TextField, Button,
+  Box, Card, CardContent, Typography, TextField, Button,
   FormControl, InputLabel, Select, MenuItem, RadioGroup, FormControlLabel,
-  Radio, FormGroup, Checkbox, Chip, CircularProgress, Alert, Snackbar,
-  LinearProgress, List, ListItem, ListItemIcon, ListItemText, IconButton,
-  Divider, Rating, Stepper, Step, StepLabel, MobileStepper,
+  Radio, Stepper, Step, StepLabel, LinearProgress, Divider, Snackbar, Alert,
+  Grid, Paper, Fade, Dialog, DialogTitle, DialogContent, DialogActions,
+  List, ListItem, ListItemIcon, ListItemText, IconButton
 } from '@mui/material';
 import {
   Send as SendIcon, Save as SaveIcon, CheckCircle as CheckIcon,
   CloudUpload as UploadIcon, Delete as DeleteIcon,
-  InsertDriveFile as FileIcon, PictureAsPdf as PdfIcon,
-  Image as ImgIcon, Description as DocIcon, Error as ErrorIcon,
-  KeyboardArrowLeft, KeyboardArrowRight,
+  PictureAsPdf as PdfIcon, Description as DocIcon,
+  InsertDriveFile as FileIcon, Visibility as ViewIcon,
+  EmojiObjects as IdeaIcon, Assignment as ProposalIcon
 } from '@mui/icons-material';
 import { useDropzone } from 'react-dropzone';
-import { formStore, uid } from '../store/formStore';
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
+// ─── Constants ───────────────────────────────────────────────────────────────
+const DEPARTMENTS = [
+  { id: 'eng', label: 'Engineering & Technology' },
+  { id: 'mfg', label: 'Manufacturing & Operations' },
+  { id: 'quality', label: 'Quality Assurance' },
+  { id: 'hr', label: 'Human Resources' },
+];
+
+const SUB_DEPARTMENTS = {
+  eng: [{ id: 'sw', label: 'Software Engineering' }, { id: 'hw', label: 'Hardware Engineering' }, { id: 'rd', label: 'Research & Development' }],
+  mfg: [{ id: 'assm', label: 'Assembly Line' }, { id: 'pack', label: 'Packaging' }],
+  quality: [{ id: 'qc', label: 'Quality Control' }, { id: 'qa', label: 'Quality Audit' }],
+  hr: [{ id: 'ta', label: 'Talent Acquisition' }, { id: 'er', label: 'Employee Relations' }],
+};
+
+const SUB_SUB_DEPARTMENTS = {
+  sw: [{ id: 'fe', label: 'Frontend' }, { id: 'be', label: 'Backend' }, { id: 'devops', label: 'DevOps' }],
+  hw: [{ id: 'pcb', label: 'PCB Design' }, { id: 'mech', label: 'Mechanical' }],
+  rd: [{ id: 'proto', label: 'Prototyping' }, { id: 'lab', label: 'Testing Lab' }],
+  assm: [{ id: 'a1', label: 'Line 1' }, { id: 'a2', label: 'Line 2' }],
+};
+
+const CLASSIFICATIONS = [
+  'Process Improvement', 'Product Development', 'Innovation',
+  'Automation', 'Cost Saving', 'Quality Improvement'
+];
+
+const STEPS = [
+  'Submission Type', 'Employee Information', 'Organization Details',
+  'Classification', 'Management Information', 'Submission Details', 'Attachments'
+];
+
+// ─── File Upload Zone ────────────────────────────────────────────────────────
 const getFileIcon = (name) => {
   const ext = name.split('.').pop().toLowerCase();
-  if (ext === 'pdf') return <PdfIcon sx={{ color:'#C62828' }} />;
-  if (['doc','docx'].includes(ext)) return <DocIcon sx={{ color:'#0277BD' }} />;
-  if (['png','jpg','jpeg'].includes(ext)) return <ImgIcon sx={{ color:'#6A1B9A' }} />;
-  return <FileIcon sx={{ color:'#546E7A' }} />;
+  if (ext === 'pdf') return <PdfIcon sx={{ color: '#C62828' }} />;
+  if (['doc', 'docx'].includes(ext)) return <DocIcon sx={{ color: '#0277BD' }} />;
+  if (['ppt', 'pptx'].includes(ext)) return <FileIcon sx={{ color: '#E65100' }} />;
+  if (['xls', 'xlsx'].includes(ext)) return <FileIcon sx={{ color: '#2E7D32' }} />;
+  return <FileIcon sx={{ color: '#546E7A' }} />;
 };
-const formatSize = b => b<1024?`${b} B`:b<1048576?`${(b/1024).toFixed(1)} KB`:`${(b/1048576).toFixed(1)} MB`;
 
-// ─── Single Field Renderer ────────────────────────────────────────────────────
-function FieldRenderer({ field, value, onChange, error, categories }) {
-  const label = `${field.label}${field.required?' *':''}`;
+const formatSize = b => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`;
 
-  if (field.type==='text'||field.type==='phone'||field.type==='url') return (
-    <TextField label={label} fullWidth value={value||''} onChange={e=>onChange(e.target.value)}
-      placeholder={field.placeholder} helperText={error||field.helpText}
-      error={!!error} InputLabelProps={{shrink:true}} type={field.type==='phone'?'tel':field.type==='url'?'url':'text'} />
-  );
-
-  if (field.type==='email') return (
-    <TextField label={label} fullWidth value={value||''} onChange={e=>onChange(e.target.value)}
-      placeholder={field.placeholder} helperText={error||field.helpText}
-      error={!!error} InputLabelProps={{shrink:true}} type="email" />
-  );
-
-  if (field.type==='number') return (
-    <TextField label={label} fullWidth value={value||''} onChange={e=>onChange(e.target.value)}
-      placeholder={field.placeholder} helperText={error||field.helpText}
-      error={!!error} InputLabelProps={{shrink:true}} type="number" />
-  );
-
-  if (field.type==='textarea') return (
-    <TextField label={label} fullWidth multiline rows={4} value={value||''} onChange={e=>onChange(e.target.value)}
-      placeholder={field.placeholder} helperText={error||field.helpText}
-      error={!!error} InputLabelProps={{shrink:true}} />
-  );
-
-  if (field.type==='date') return (
-    <TextField label={label} fullWidth type="date" value={value||''} onChange={e=>onChange(e.target.value)}
-      helperText={error||field.helpText} error={!!error} InputLabelProps={{shrink:true}} />
-  );
-
-  if (field.type==='dropdown') {
-    const isCat = ['category','cat'].some(k=>field.id?.includes(k)||field.label?.toLowerCase().includes(k));
-    const options = field.options?.length ? field.options : isCat ? categories.map(c=>c.name) : ['Option 1','Option 2','Option 3'];
-    return (
-      <FormControl fullWidth error={!!error}>
-        <InputLabel shrink>{label}</InputLabel>
-        <Select value={value||''} onChange={e=>onChange(e.target.value)} label={label} notched displayEmpty>
-          <MenuItem value=""><em>Select…</em></MenuItem>
-          {options.map(o=>{
-            const cat = categories.find(c=>c.name===o);
-            return <MenuItem key={o} value={o}>{cat?`${cat.icon} ${o}`:o}</MenuItem>;
-          })}
-        </Select>
-        {(error||field.helpText) && <Typography variant="caption" sx={{ color:error?'error.main':'#94A3B8', mt:0.5, ml:1.5 }}>{error||field.helpText}</Typography>}
-      </FormControl>
-    );
-  }
-
-  if (field.type==='radio') {
-    const opts = field.options?.length ? field.options : ['Option 1','Option 2','Option 3'];
-    return (
-      <Box>
-        <Typography variant="caption" sx={{ fontWeight:600, color:error?'error.main':'#546E7A', display:'block', mb:0.5 }}>{label}</Typography>
-        <RadioGroup value={value||''} onChange={e=>onChange(e.target.value)}>
-          {opts.map(o=><FormControlLabel key={o} value={o} control={<Radio size="small"/>} label={<Typography variant="body2">{o}</Typography>}/>)}
-        </RadioGroup>
-        {(error||field.helpText) && <Typography variant="caption" sx={{ color:error?'error.main':'#94A3B8' }}>{error||field.helpText}</Typography>}
-      </Box>
-    );
-  }
-
-  if (field.type==='checkbox') {
-    const opts = field.options?.length ? field.options : ['Option A','Option B','Option C'];
-    const vals = value||[];
-    const toggle = o => onChange(vals.includes(o)?vals.filter(v=>v!==o):[...vals,o]);
-    return (
-      <Box>
-        <Typography variant="caption" sx={{ fontWeight:600, color:error?'error.main':'#546E7A', display:'block', mb:0.5 }}>{label}</Typography>
-        <FormGroup>
-          {opts.map(o=><FormControlLabel key={o} control={<Checkbox size="small" checked={vals.includes(o)} onChange={()=>toggle(o)}/>} label={<Typography variant="body2">{o}</Typography>}/>)}
-        </FormGroup>
-        {(error||field.helpText) && <Typography variant="caption" sx={{ color:error?'error.main':'#94A3B8' }}>{error||field.helpText}</Typography>}
-      </Box>
-    );
-  }
-
-  if (field.type==='multiselect') {
-    const opts = field.options?.length ? field.options : ['Option A','Option B','Option C','Option D'];
-    const vals = value||[];
-    const toggle = o => onChange(vals.includes(o)?vals.filter(v=>v!==o):[...vals,o]);
-    return (
-      <Box>
-        <Typography variant="caption" sx={{ fontWeight:600, color:error?'error.main':'#546E7A', display:'block', mb:1 }}>{label}</Typography>
-        <Box sx={{ display:'flex', flexWrap:'wrap', gap:0.75 }}>
-          {opts.map(o=><Chip key={o} label={o} clickable onClick={()=>toggle(o)}
-            variant={vals.includes(o)?'filled':'outlined'}
-            sx={{ bgcolor:vals.includes(o)?'primary.main':'transparent', color:vals.includes(o)?'#fff':'inherit', fontWeight:600 }} />)}
-        </Box>
-        {(error||field.helpText) && <Typography variant="caption" sx={{ color:error?'error.main':'#94A3B8', display:'block', mt:0.5 }}>{error||field.helpText}</Typography>}
-      </Box>
-    );
-  }
-
-  if (field.type==='rating') return (
-    <Box>
-      <Typography variant="caption" sx={{ fontWeight:600, color:error?'error.main':'#546E7A', display:'block', mb:0.5 }}>{label}</Typography>
-      <Rating value={Number(value)||0} onChange={(_,v)=>onChange(v)} size="large" sx={{ color:'#F59E0B' }} />
-      {field.helpText && <Typography variant="caption" sx={{ color:'#94A3B8', display:'block' }}>{field.helpText}</Typography>}
-      {error && <Typography variant="caption" sx={{ color:'error.main' }}>{error}</Typography>}
-    </Box>
-  );
-
-  return null; // file handled separately
-}
-
-// ─── File Upload Zone ─────────────────────────────────────────────────────────
-function FileZone({ field }) {
-  const [files, setFiles] = useState([]);
-  const [progress, setProgress] = useState({});
+function FileZone({ files, setFiles }) {
   const onDrop = useCallback(accepted => {
-    const newFiles = accepted.map(f=>({ file:f, id:uid(), name:f.name, size:f.size }));
-    setFiles(p=>[...p,...newFiles]);
-    newFiles.forEach(({id})=>{
-      let pct=0;
-      const iv=setInterval(()=>{ pct+=Math.random()*30; if(pct>=100){pct=100;clearInterval(iv);} setProgress(p=>({...p,[id]:Math.round(pct)})); },250);
-    });
-  },[]);
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, maxSize:10*1024*1024 });
-  const remove = id => setFiles(p=>p.filter(f=>f.id!==id));
+    const newFiles = accepted.map(f => Object.assign(f, { preview: URL.createObjectURL(f) }));
+    setFiles(prev => [...prev, ...newFiles]);
+  }, [setFiles]);
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: {
+      'application/pdf': ['.pdf'],
+      'application/msword': ['.doc'],
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+      'application/vnd.ms-powerpoint': ['.ppt'],
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
+      'application/vnd.ms-excel': ['.xls'],
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']
+    },
+    maxSize: 10 * 1024 * 1024
+  });
+
+  const removeFile = (index) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+  };
 
   return (
     <Box>
-      <Box {...getRootProps()} sx={{ border:`2px dashed ${isDragActive?'#2E7D32':'#CBD5E1'}`, borderRadius:2.5, p:3.5, textAlign:'center', cursor:'pointer', bgcolor:isDragActive?'#F0FFF4':'#FAFAFA', transition:'all 0.2s', '&:hover':{ borderColor:'#4CAF50', bgcolor:'#F0FFF4' } }}>
+      <Box {...getRootProps()} sx={{ border: `2px dashed ${isDragActive ? '#0277BD' : '#CBD5E1'}`, borderRadius: 2, p: 4, textAlign: 'center', cursor: 'pointer', bgcolor: isDragActive ? '#E1F5FE' : '#FAFAFA', transition: 'all 0.2s', '&:hover': { borderColor: '#0277BD', bgcolor: '#E1F5FE' } }}>
         <input {...getInputProps()} />
-        <UploadIcon sx={{ color:isDragActive?'#2E7D32':'#94A3B8', fontSize:32, mb:1 }} />
-        <Typography variant="body2" sx={{ fontWeight:700, color:isDragActive?'#2E7D32':'#374151' }}>{isDragActive?'Drop here…':'Drag & drop files'}</Typography>
-        <Typography variant="caption" sx={{ color:'#94A3B8' }}>or <span style={{color:'#2E7D32',fontWeight:600}}>browse</span> · PDF, DOC, Images · Max 10MB</Typography>
+        <UploadIcon sx={{ color: isDragActive ? '#0277BD' : '#94A3B8', fontSize: 40, mb: 1 }} />
+        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: isDragActive ? '#0277BD' : '#374151' }}>{isDragActive ? 'Drop files here…' : 'Drag & drop files here'}</Typography>
+        <Typography variant="caption" sx={{ color: '#64748B' }}>Supported: PDF, DOCX, PPTX, XLSX (Max 10MB)</Typography>
       </Box>
-      {files.length>0 && (
-        <List dense sx={{ mt:1 }}>
-          {files.map(f=>{
-            const pct=progress[f.id]||0;
-            return (
-              <ListItem key={f.id} sx={{ bgcolor:'#F9FAFB', borderRadius:2, mb:0.75, border:'1px solid #E5E7EB', pr:1 }}
-                secondaryAction={pct<100?<CircularProgress size={16} thickness={5} sx={{color:'#4CAF50'}}/>:<IconButton size="small" onClick={()=>remove(f.id)}><DeleteIcon sx={{fontSize:15,color:'#EF5350'}}/></IconButton>}>
-                <ListItemIcon sx={{minWidth:32}}>{pct===100?<CheckIcon sx={{color:'#2E7D32',fontSize:18}}/>:getFileIcon(f.name)}</ListItemIcon>
-                <ListItemText primary={f.name} secondary={pct<100?<LinearProgress variant="determinate" value={pct} sx={{mt:0.5,bgcolor:'#E8F5E9','& .MuiLinearProgress-bar':{bgcolor:'#4CAF50'}}}/>:formatSize(f.size)}
-                  primaryTypographyProps={{fontSize:'0.8rem',fontWeight:600}} secondaryTypographyProps={{fontSize:'0.7rem'}} />
-              </ListItem>
-            );
-          })}
+      {files.length > 0 && (
+        <List dense sx={{ mt: 2 }}>
+          {files.map((f, i) => (
+            <ListItem key={i} sx={{ bgcolor: '#fff', borderRadius: 2, mb: 1, border: '1px solid #E2E8F0' }} secondaryAction={
+              <IconButton size="small" onClick={() => removeFile(i)}><DeleteIcon sx={{ fontSize: 18, color: '#EF4444' }} /></IconButton>
+            }>
+              <ListItemIcon sx={{ minWidth: 36 }}>{getFileIcon(f.name)}</ListItemIcon>
+              <ListItemText primary={f.name} secondary={formatSize(f.size)} primaryTypographyProps={{ fontSize: '0.85rem', fontWeight: 600 }} />
+            </ListItem>
+          ))}
         </List>
       )}
     </Box>
   );
 }
 
-// ─── Success Screen ───────────────────────────────────────────────────────────
-function SuccessScreen({ formName, onAnother }) {
-  return (
-    <Box sx={{ textAlign:'center', py:8 }}>
-      <Box sx={{ width:80, height:80, borderRadius:'50%', bgcolor:'#D1FAE5', display:'flex', alignItems:'center', justifyContent:'center', mx:'auto', mb:3,
-        animation:'pop 0.4s cubic-bezier(0.175,0.885,0.32,1.275)',
-        '@keyframes pop':{ '0%':{ transform:'scale(0)' },'80%':{ transform:'scale(1.1)' },'100%':{ transform:'scale(1)' } } }}>
-        <CheckIcon sx={{ color:'#059669', fontSize:40 }} />
-      </Box>
-      <Typography variant="h5" sx={{ fontWeight:900, color:'#1A2332', mb:1 }}>Idea Submitted! 🎉</Typography>
-      <Typography variant="body1" sx={{ color:'#546E7A', mb:4, maxWidth:380, mx:'auto', lineHeight:1.7 }}>
-        Thank you! Your idea has been submitted to <strong>{formName}</strong>. Our evaluation team will review it within 5–7 business days.
-      </Typography>
-      <Button variant="contained" size="large" onClick={onAnother} sx={{ px:5 }}>Submit Another Idea</Button>
-    </Box>
-  );
-}
-
-// ─── Main Public Form ─────────────────────────────────────────────────────────
+// ─── Main Component ──────────────────────────────────────────────────────────
 const PublicForm = () => {
-  const { slug } = useParams();
-  const [form, setForm] = useState(null);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [values, setValues] = useState({});
+  const [activeStep, setActiveStep] = useState(0);
+  const [formData, setFormData] = useState({
+    submissionType: '', name: '', dob: '', employeeCode: '', department: '', subDepartment: '', subSubDepartment: '',
+    classification: '', managerName: '', managerEmail: '', hodName: '', hodEmail: '', title: '', abstract: ''
+  });
+  const [files, setFiles] = useState([]);
   const [errors, setErrors] = useState({});
-  const [submitting, setSubmitting] = useState(false);
+  const [snack, setSnack] = useState({ open: false, msg: '', type: 'info' });
   const [submitted, setSubmitted] = useState(false);
-  const [activeSection, setActiveSection] = useState(0);
-  const [snack, setSnack] = useState({ open:false, msg:'', type:'error' });
+  const [previewOpen, setPreviewOpen] = useState(false);
 
-  useEffect(() => {
-    setCategories(formStore.getCategories());
-    const f = formStore.getFormBySlug(slug);
-    setForm(f);
-    setLoading(false);
-    const unsub = formStore.subscribe(() => {
-      setCategories(formStore.getCategories());
-      setForm(formStore.getFormBySlug(slug));
-    });
-    return unsub;
-  }, [slug]);
+  const subDepts = formData.department ? (SUB_DEPARTMENTS[formData.department] || []) : [];
+  const subSubDepts = formData.subDepartment ? (SUB_SUB_DEPARTMENTS[formData.subDepartment] || []) : [];
 
-  const setValue = fid => val => setValues(p=>({...p,[fid]:val}));
+  const wordCount = formData.abstract.trim() ? formData.abstract.trim().split(/\s+/).length : 0;
 
-  const validateSection = (secIdx) => {
-    const errs = {};
-    const sec = form.sections[secIdx];
-    (sec?.fields||[]).forEach(field => {
-      if (field.type==='file') return;
-      if (field.required) {
-        const v = values[field.id];
-        if (!v || (Array.isArray(v)&&v.length===0) || (typeof v==='string'&&!v.trim())) {
-          errs[field.id] = `${field.label} is required`;
-        }
-      }
-    });
-    return errs;
+  const handleChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    if (errors[field]) setErrors(prev => ({ ...prev, [field]: null }));
+
+    // Reset dependents
+    if (field === 'department') setFormData(prev => ({ ...prev, subDepartment: '', subSubDepartment: '' }));
+    if (field === 'subDepartment') setFormData(prev => ({ ...prev, subSubDepartment: '' }));
+  };
+
+  const validateStep = (step) => {
+    const newErrors = {};
+    if (step === 0 && !formData.submissionType) newErrors.submissionType = 'Please select a submission type';
+    if (step === 1) {
+      if (!formData.name) newErrors.name = 'Name is required';
+      if (!formData.dob) newErrors.dob = 'Date of birth is required';
+      if (!formData.employeeCode) newErrors.employeeCode = 'Employee code is required';
+    }
+    if (step === 2) {
+      if (!formData.department) newErrors.department = 'Department is required';
+      if (subDepts.length > 0 && !formData.subDepartment) newErrors.subDepartment = 'Sub department is required';
+      if (subSubDepts.length > 0 && !formData.subSubDepartment) newErrors.subSubDepartment = 'Sub sub department is required';
+    }
+    if (step === 3 && !formData.classification) newErrors.classification = 'Classification is required';
+    if (step === 4) {
+      if (!formData.managerName) newErrors.managerName = 'Reporting Manager Name is required';
+      if (!formData.managerEmail || !/\S+@\S+\.\S+/.test(formData.managerEmail)) newErrors.managerEmail = 'Valid email is required';
+      if (!formData.hodName) newErrors.hodName = 'HOD Name is required';
+      if (!formData.hodEmail || !/\S+@\S+\.\S+/.test(formData.hodEmail)) newErrors.hodEmail = 'Valid email is required';
+    }
+    if (step === 5) {
+      if (!formData.title) newErrors.title = 'Title is required';
+      if (!formData.abstract) newErrors.abstract = 'Abstract is required';
+      else if (wordCount > 200) newErrors.abstract = 'Abstract cannot exceed 200 words';
+    }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
   const handleNext = () => {
-    const errs = validateSection(activeSection);
-    if (Object.keys(errs).length > 0) { setErrors(e=>({...e,...errs})); setSnack({open:true,msg:'Please fill in all required fields.',type:'error'}); return; }
-    setErrors({});
-    setActiveSection(s=>s+1);
-    window.scrollTo({top:0,behavior:'smooth'});
+    if (validateStep(activeStep)) {
+      setActiveStep(prev => prev + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      setSnack({ open: true, msg: 'Please complete all required fields correctly.', type: 'error' });
+    }
+  };
+
+  const handleBack = () => {
+    setActiveStep(prev => prev - 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSubmit = () => {
-    const allErrs = {};
-    form.sections.forEach((_,i)=>{ Object.assign(allErrs, validateSection(i)); });
-    if (Object.keys(allErrs).length>0) { setErrors(allErrs); setSnack({open:true,msg:'Please fill in all required fields.',type:'error'}); return; }
-    setSubmitting(true);
-    setTimeout(()=>{
-      const sub = {
-        id:uid(), formId:form.id,
-        name:Object.values(values).find((_,i)=>Object.keys(values)[i].includes('name'))||'Anonymous',
-        category:Object.entries(values).find(([k])=>k.includes('cat'))?.[1]||'',
-        ideaTitle:Object.entries(values).find(([k])=>k.includes('title'))?.[1]||'Submitted Idea',
-        ideaDetails:Object.entries(values).find(([k])=>k.includes('detail')||k.includes('details'))?.[1]||'',
-        submittedAt:new Date().toISOString(), status:'pending', values:{...values},
-      };
-      formStore.addSubmission(sub);
-      setSubmitting(false);
+    if (validateStep(activeStep)) {
+      setPreviewOpen(false);
       setSubmitted(true);
-    }, 2000);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  // ── States ──
-  if (loading) return <Box sx={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', bgcolor:'#F0F2F5' }}><CircularProgress /></Box>;
-
-  if (!form) return (
-    <Box sx={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#0F1724,#1A2332)' }}>
-      <Card sx={{ borderRadius:3, p:5, textAlign:'center', maxWidth:420 }}>
-        <ErrorIcon sx={{ fontSize:60, color:'#DC2626', mb:2 }} />
-        <Typography variant="h5" sx={{ fontWeight:900, mb:1 }}>Form Not Found</Typography>
-        <Typography variant="body2" sx={{ color:'#64748B' }}>The form link is invalid or has been removed.</Typography>
-      </Card>
-    </Box>
-  );
-
-  const isDisabled = form.status==='closed' || form.status==='archived' || (form.linkSettings?.active===false);
-  if (isDisabled) return (
-    <Box sx={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#0F1724,#1A2332)' }}>
-      <Card sx={{ borderRadius:3, p:5, textAlign:'center', maxWidth:420 }}>
-        <ErrorIcon sx={{ fontSize:60, color:'#D97706', mb:2 }} />
-        <Typography variant="h5" sx={{ fontWeight:900, mb:1 }}>Form Unavailable</Typography>
-        <Typography variant="body2" sx={{ color:'#64748B' }}>This form has been {form.status==='closed'?'closed':'disabled'} by the administrator.</Typography>
-      </Card>
-    </Box>
-  );
-
-  const sections = form.sections || [];
-  const currentSection = sections[activeSection];
-  const isLastSection = activeSection === sections.length - 1;
+  if (submitted) {
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#F3F4F6', p: 3 }}>
+        <Card sx={{ maxWidth: 500, p: 5, textAlign: 'center', borderRadius: 4, boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+          <CheckIcon sx={{ fontSize: 80, color: '#10B981', mb: 2 }} />
+          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, color: '#111827' }}>Submission Successful!</Typography>
+          <Typography variant="body1" sx={{ color: '#4B5563', mb: 4 }}>Thank you for submitting your {formData.submissionType || 'idea'}. A confirmation email has been sent to you.</Typography>
+          <Button variant="contained" onClick={() => window.location.reload()} size="large" sx={{ borderRadius: 2, px: 4, py: 1.5, fontWeight: 700, bgcolor: '#0277BD' }}>Submit Another</Button>
+        </Card>
+      </Box>
+    );
+  }
 
   return (
-    <Box sx={{ minHeight:'100vh', background:'linear-gradient(150deg,#0F1724 0%,#1A2332 50%,#0F2744 100%)', py:4, px:2, position:'relative', overflow:'hidden' }}>
-      {/* Decorative blobs */}
-      <Box sx={{ position:'fixed', top:-120, right:-120, width:400, height:400, borderRadius:'50%', background:'radial-gradient(circle,rgba(46,125,50,0.18) 0%,transparent 70%)', pointerEvents:'none' }} />
-      <Box sx={{ position:'fixed', bottom:-100, left:-80, width:300, height:300, borderRadius:'50%', background:'radial-gradient(circle,rgba(33,150,243,0.14) 0%,transparent 70%)', pointerEvents:'none' }} />
-
-      <Box sx={{ maxWidth:780, mx:'auto' }}>
-        {/* Brand Header */}
-        <Box sx={{ textAlign:'center', mb:3 }}>
-          <Box sx={{ display:'inline-flex', alignItems:'center', gap:1.5, mb:1 }}>
-            <Box sx={{ width:38, height:38, borderRadius:2, background:'linear-gradient(135deg,#2E7D32,#66BB6A)', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              <Typography sx={{ color:'#fff', fontWeight:900, fontSize:'0.9rem' }}>CT</Typography>
-            </Box>
-            <Typography variant="h6" sx={{ color:'rgba(255,255,255,0.9)', fontWeight:800 }}>CubeTech Innovation Portal</Typography>
-          </Box>
-          <Typography variant="caption" sx={{ color:'rgba(255,255,255,0.38)' }}>Share your ideas · Help us grow together</Typography>
+    <Box sx={{ minHeight: '100vh', bgcolor: '#F9FAFB', pb: 10 }}>
+      {/* Header */}
+      <Box sx={{ bgcolor: '#0277BD', color: '#fff', py: 3, px: 3, mb: -8 }}>
+        <Box sx={{ maxWidth: 800, mx: 'auto' }}>
+          <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>CubeTech Innovation Portal</Typography>
+          <Typography variant="body2" sx={{ opacity: 0.9 }}>Share your ideas and proposals to drive organizational growth.</Typography>
         </Box>
-
-        {/* Form Card */}
-        <Card sx={{ borderRadius:4, overflow:'hidden', boxShadow:'0 40px 100px rgba(0,0,0,0.5)' }}>
-          {/* Card Header */}
-          <Box sx={{ background:'linear-gradient(135deg,#1A2332 0%,#2E3D52 100%)', px:4, py:3.5 }}>
-            <Box sx={{ display:'flex', alignItems:'center', gap:2, mb:2 }}>
-              <Box sx={{ width:48, height:48, borderRadius:2.5, background:'linear-gradient(135deg,#2E7D32,#4CAF50)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-                <SendIcon sx={{ color:'#fff', fontSize:22 }} />
-              </Box>
-              <Box>
-                <Typography variant="h5" sx={{ color:'#fff', fontWeight:900, letterSpacing:'-0.5px' }}>{form.name}</Typography>
-                {form.description && <Typography variant="body2" sx={{ color:'rgba(255,255,255,0.55)', mt:0.25 }}>{form.description}</Typography>}
-              </Box>
-            </Box>
-            {/* Section Stepper */}
-            {sections.length > 1 && !submitted && (
-              <Box>
-                <MobileStepper variant="progress" steps={sections.length} position="static" activeStep={activeSection}
-                  sx={{ bgcolor:'transparent', p:0, '& .MuiLinearProgress-root':{ width:'100%', height:4, borderRadius:2, bgcolor:'rgba(255,255,255,0.15)' }, '& .MuiLinearProgress-bar':{ bgcolor:'#4CAF50' } }}
-                  nextButton={null} backButton={null} />
-                <Box sx={{ display:'flex', justifyContent:'space-between', mt:0.75 }}>
-                  <Typography variant="caption" sx={{ color:'rgba(255,255,255,0.5)' }}>Section {activeSection+1} of {sections.length}</Typography>
-                  <Typography variant="caption" sx={{ color:'#81C784', fontWeight:700 }}>{currentSection?.title}</Typography>
-                </Box>
-              </Box>
-            )}
-          </Box>
-
-          <CardContent sx={{ p:4, bgcolor:'#FAFBFC' }}>
-            {submitted ? (
-              <SuccessScreen formName={form.name} onAnother={()=>{ setSubmitted(false); setValues({}); setErrors({}); setActiveSection(0); }} />
-            ) : currentSection ? (
-              <>
-                <Box sx={{ mb:3 }}>
-                  <Typography variant="h6" sx={{ fontWeight:800, color:'#1A2332' }}>{currentSection.title}</Typography>
-                  {currentSection.description && <Typography variant="body2" sx={{ color:'#64748B', mt:0.25 }}>{currentSection.description}</Typography>}
-                </Box>
-                <Grid container spacing={3}>
-                  {(currentSection.fields||[]).map(field => {
-                    const isFile = field.type==='file';
-                    const isWide = ['textarea','radio','checkbox','multiselect','file'].includes(field.type);
-                    return (
-                      <Grid item xs={12} key={field.id} sm={isWide?12:6}>
-                        {isFile
-                          ? <Box><Typography variant="caption" sx={{ fontWeight:700, color:'#546E7A', display:'block', mb:1 }}>{field.label}{field.required?' *':''}</Typography><FileZone field={field}/></Box>
-                          : <FieldRenderer field={field} value={values[field.id]} onChange={setValue(field.id)} error={errors[field.id]} categories={categories} />
-                        }
-                      </Grid>
-                    );
-                  })}
-                </Grid>
-                <Divider sx={{ my:3.5 }} />
-                <Box sx={{ display:'flex', gap:2, justifyContent:'space-between', alignItems:'center' }}>
-                  <Button variant="text" startIcon={<SaveIcon/>} onClick={()=>setSnack({open:true,msg:'Draft saved locally.',type:'info'})}
-                    sx={{ color:'#64748B' }}>Save Draft</Button>
-                  <Box sx={{ display:'flex', gap:1.5 }}>
-                    {activeSection>0 && (
-                      <Button variant="outlined" startIcon={<KeyboardArrowLeft/>} onClick={()=>{ setActiveSection(s=>s-1); window.scrollTo({top:0,behavior:'smooth'}); }}
-                        sx={{ borderColor:'#CBD5E1', color:'#475569' }}>Back</Button>
-                    )}
-                    {isLastSection ? (
-                      <Button variant="contained" size="large" endIcon={submitting?<CircularProgress size={16} sx={{color:'#fff'}}/>:<SendIcon/>}
-                        onClick={handleSubmit} disabled={submitting} sx={{ minWidth:160 }}>
-                        {submitting?'Submitting…':'Submit Idea'}
-                      </Button>
-                    ) : (
-                      <Button variant="contained" endIcon={<KeyboardArrowRight/>} onClick={handleNext} sx={{ minWidth:120 }}>
-                        Next Section
-                      </Button>
-                    )}
-                  </Box>
-                </Box>
-              </>
-            ) : null}
-          </CardContent>
-        </Card>
-        <Typography variant="caption" sx={{ color:'rgba(255,255,255,0.2)', display:'block', textAlign:'center', mt:3 }}>
-          © 2026 CubeTech Innovation Portal · All responses are securely stored
-        </Typography>
       </Box>
 
-      <Snackbar open={snack.open} autoHideDuration={4000} onClose={()=>setSnack(s=>({...s,open:false}))} anchorOrigin={{vertical:'bottom',horizontal:'center'}}>
-        <Alert severity={snack.type} variant="filled" onClose={()=>setSnack(s=>({...s,open:false}))} sx={{borderRadius:2}}>{snack.msg}</Alert>
+      {/* Main Form Container */}
+      <Box sx={{ maxWidth: 800, mx: 'auto', px: 2, pt: 4, position: 'relative', zIndex: 10 }}>
+        <Card sx={{ borderRadius: 3, boxShadow: '0 4px 20px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+
+          {/* Progress */}
+          <Box sx={{ bgcolor: '#fff', p: 3, borderBottom: '1px solid #E5E7EB' }}>
+            <Typography variant="subtitle2" sx={{ color: '#0277BD', fontWeight: 700, mb: 1 }}>Step {activeStep + 1} of {STEPS.length}</Typography>
+            <LinearProgress variant="determinate" value={((activeStep + 1) / STEPS.length) * 100} sx={{ height: 6, borderRadius: 3, bgcolor: '#E0F2FE', '& .MuiLinearProgress-bar': { bgcolor: '#0277BD', borderRadius: 3 } }} />
+            <Typography variant="h6" sx={{ fontWeight: 800, color: '#1F2937', mt: 2 }}>{STEPS[activeStep]}</Typography>
+          </Box>
+
+          <CardContent sx={{ p: { xs: 3, md: 5 }, minHeight: 400 }}>
+            {/* Step 1 */}
+            {activeStep === 0 && (
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 3 }}>What type of submission is this? <span style={{ color: '#EF4444' }}>*</span></Typography>
+                <Grid container spacing={3}>
+                  {['Idea', 'Proposal'].map((type) => (
+                    <Grid item xs={12} sm={6} key={type}>
+                      <Paper elevation={0} onClick={() => handleChange('submissionType', type)} sx={{ p: 3, border: `2px solid ${formData.submissionType === type ? '#0277BD' : '#E5E7EB'}`, borderRadius: 3, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', transition: 'all 0.2s', bgcolor: formData.submissionType === type ? '#F0F9FF' : '#fff', '&:hover': { borderColor: '#0277BD', bgcolor: '#F0F9FF' } }}>
+                        {type === 'Idea' ? <IdeaIcon sx={{ fontSize: 48, color: formData.submissionType === type ? '#0277BD' : '#9CA3AF', mb: 2 }} /> : <ProposalIcon sx={{ fontSize: 48, color: formData.submissionType === type ? '#0277BD' : '#9CA3AF', mb: 2 }} />}
+                        <Typography variant="h6" sx={{ fontWeight: 700, color: formData.submissionType === type ? '#0277BD' : '#4B5563' }}>{type}</Typography>
+                      </Paper>
+                    </Grid>
+                  ))}
+                </Grid>
+                {errors.submissionType && <Typography color="error" variant="caption" sx={{ display: 'block', mt: 2 }}>{errors.submissionType}</Typography>}
+              </Box>
+            )}
+
+            {/* Step 2 */}
+            {activeStep === 1 && (
+              <Grid container spacing={3}>
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#374151' }}>Employee Name <span style={{ color: '#EF4444' }}>*</span></Typography>
+                  <TextField fullWidth placeholder="Your full name" value={formData.name} onChange={e => handleChange('name', e.target.value)} error={!!errors.name} helperText={errors.name} sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#374151' }}>Date of Birth <span style={{ color: '#EF4444' }}>*</span></Typography>
+                  <TextField fullWidth type="date" value={formData.dob} onChange={e => handleChange('dob', e.target.value)} error={!!errors.dob} helperText={errors.dob} InputLabelProps={{ shrink: true }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#374151' }}>Employee Code <span style={{ color: '#EF4444' }}>*</span></Typography>
+                  <TextField fullWidth placeholder="e.g. EMP-1029" value={formData.employeeCode} onChange={e => handleChange('employeeCode', e.target.value)} error={!!errors.employeeCode} helperText={errors.employeeCode} sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                </Grid>
+              </Grid>
+            )}
+
+            {/* Step 3 */}
+            {activeStep === 2 && (
+              <Grid container spacing={3}>
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#374151' }}>Department <span style={{ color: '#EF4444' }}>*</span></Typography>
+                  <FormControl fullWidth error={!!errors.department}>
+                    <Select value={formData.department} onChange={e => handleChange('department', e.target.value)} displayEmpty sx={{ borderRadius: 2 }}>
+                      <MenuItem value="" disabled>Select Department</MenuItem>
+                      {DEPARTMENTS.map(d => <MenuItem key={d.id} value={d.id}>{d.label}</MenuItem>)}
+                    </Select>
+                    {errors.department && <Typography color="error" variant="caption" sx={{ mt: 0.5, ml: 1.5 }}>{errors.department}</Typography>}
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: !formData.department ? '#9CA3AF' : '#374151' }}>Sub Department {subDepts.length > 0 && <span style={{ color: '#EF4444' }}>*</span>}</Typography>
+                  <FormControl fullWidth error={!!errors.subDepartment} disabled={!formData.department || subDepts.length === 0}>
+                    <Select value={formData.subDepartment} onChange={e => handleChange('subDepartment', e.target.value)} displayEmpty sx={{ borderRadius: 2, bgcolor: (!formData.department || subDepts.length === 0) ? '#F3F4F6' : '#fff' }}>
+                      <MenuItem value="" disabled>{!formData.department ? 'Select Department first' : subDepts.length === 0 ? 'No sub departments' : 'Select Sub Department'}</MenuItem>
+                      {subDepts.map(d => <MenuItem key={d.id} value={d.id}>{d.label}</MenuItem>)}
+                    </Select>
+                    {errors.subDepartment && <Typography color="error" variant="caption" sx={{ mt: 0.5, ml: 1.5 }}>{errors.subDepartment}</Typography>}
+                  </FormControl>
+                </Grid>
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: !formData.subDepartment ? '#9CA3AF' : '#374151' }}>Sub Sub Department {subSubDepts.length > 0 && <span style={{ color: '#EF4444' }}>*</span>}</Typography>
+                  <FormControl fullWidth error={!!errors.subSubDepartment} disabled={!formData.subDepartment || subSubDepts.length === 0}>
+                    <Select value={formData.subSubDepartment} onChange={e => handleChange('subSubDepartment', e.target.value)} displayEmpty sx={{ borderRadius: 2, bgcolor: (!formData.subDepartment || subSubDepts.length === 0) ? '#F3F4F6' : '#fff' }}>
+                      <MenuItem value="" disabled>{!formData.subDepartment ? 'Select Sub Department first' : subSubDepts.length === 0 ? 'No sub-sub departments' : 'Select Sub Sub Department'}</MenuItem>
+                      {subSubDepts.map(d => <MenuItem key={d.id} value={d.id}>{d.label}</MenuItem>)}
+                    </Select>
+                    {errors.subSubDepartment && <Typography color="error" variant="caption" sx={{ mt: 0.5, ml: 1.5 }}>{errors.subSubDepartment}</Typography>}
+                  </FormControl>
+                </Grid>
+              </Grid>
+            )}
+
+            {/* Step 4 */}
+            {activeStep === 3 && (
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 2, color: '#374151' }}>Process / Product Development <span style={{ color: '#EF4444' }}>*</span></Typography>
+                <FormControl component="fieldset" error={!!errors.classification} sx={{ width: '100%' }}>
+                  <RadioGroup value={formData.classification} onChange={e => handleChange('classification', e.target.value)}>
+                    <Grid container spacing={2}>
+                      {CLASSIFICATIONS.map((cls) => (
+                        <Grid item xs={12} sm={6} key={cls}>
+                          <Paper elevation={0} sx={{ border: `1px solid ${formData.classification === cls ? '#0277BD' : '#E5E7EB'}`, borderRadius: 2, bgcolor: formData.classification === cls ? '#F0F9FF' : '#fff', transition: 'all 0.2s', '&:hover': { borderColor: '#0277BD' } }}>
+                            <FormControlLabel value={cls} control={<Radio sx={{ color: '#0277BD', '&.Mui-checked': { color: '#0277BD' } }} />} label={<Typography sx={{ fontWeight: 600, color: '#1F2937' }}>{cls}</Typography>} sx={{ width: '100%', m: 0, p: 1.5 }} />
+                          </Paper>
+                        </Grid>
+                      ))}
+                    </Grid>
+                  </RadioGroup>
+                  {errors.classification && <Typography color="error" variant="caption" sx={{ mt: 1 }}>{errors.classification}</Typography>}
+                </FormControl>
+              </Box>
+            )}
+
+            {/* Step 5 */}
+            {activeStep === 4 && (
+              <Grid container spacing={4}>
+                <Grid item xs={12} md={6}>
+                  <Box sx={{ p: 3, bgcolor: '#F8FAFC', borderRadius: 3, border: '1px solid #E2E8F0' }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2, color: '#0F172A' }}>Reporting Manager</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#475569' }}>Name <span style={{ color: '#EF4444' }}>*</span></Typography>
+                    <TextField fullWidth placeholder="Manager's Name" value={formData.managerName} onChange={e => handleChange('managerName', e.target.value)} error={!!errors.managerName} helperText={errors.managerName} sx={{ mb: 3, bgcolor: '#fff', '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#475569' }}>Email <span style={{ color: '#EF4444' }}>*</span></Typography>
+                    <TextField fullWidth placeholder="manager@cubetech.com" type="email" value={formData.managerEmail} onChange={e => handleChange('managerEmail', e.target.value)} error={!!errors.managerEmail} helperText={errors.managerEmail} sx={{ bgcolor: '#fff', '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                  </Box>
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <Box sx={{ p: 3, bgcolor: '#F8FAFC', borderRadius: 3, border: '1px solid #E2E8F0' }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2, color: '#0F172A' }}>Head of Department (HOD)</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#475569' }}>Name <span style={{ color: '#EF4444' }}>*</span></Typography>
+                    <TextField fullWidth placeholder="HOD's Name" value={formData.hodName} onChange={e => handleChange('hodName', e.target.value)} error={!!errors.hodName} helperText={errors.hodName} sx={{ mb: 3, bgcolor: '#fff', '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#475569' }}>Email <span style={{ color: '#EF4444' }}>*</span></Typography>
+                    <TextField fullWidth placeholder="hod@cubetech.com" type="email" value={formData.hodEmail} onChange={e => handleChange('hodEmail', e.target.value)} error={!!errors.hodEmail} helperText={errors.hodEmail} sx={{ bgcolor: '#fff', '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                  </Box>
+                </Grid>
+              </Grid>
+            )}
+
+            {/* Step 6 */}
+            {activeStep === 5 && (
+              <Grid container spacing={3}>
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#374151' }}>Title <span style={{ color: '#EF4444' }}>*</span></Typography>
+                  <TextField fullWidth placeholder="Enter a descriptive title for your idea/proposal" value={formData.title} onChange={e => handleChange('title', e.target.value)} error={!!errors.title} helperText={errors.title} sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                </Grid>
+                <Grid item xs={12}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', mb: 1 }}>
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#374151' }}>Abstract <span style={{ color: '#EF4444' }}>*</span></Typography>
+                      <Typography variant="caption" sx={{ color: '#6B7280' }}>Please include: Introduction, Methodology, and Expected Benefits.</Typography>
+                    </Box>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: wordCount > 200 ? '#EF4444' : '#0277BD', bgcolor: wordCount > 200 ? '#FEE2E2' : '#E0F2FE', px: 1.5, py: 0.5, borderRadius: 5 }}>
+                      {wordCount} / 200 words
+                    </Typography>
+                  </Box>
+                  <TextField fullWidth multiline rows={8} placeholder="Write your abstract here..." value={formData.abstract} onChange={e => handleChange('abstract', e.target.value)} error={!!errors.abstract} helperText={errors.abstract} sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }} />
+                </Grid>
+              </Grid>
+            )}
+
+            {/* Step 7 */}
+            {activeStep === 6 && (
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 2, color: '#374151' }}>Supporting Documents (Optional)</Typography>
+                <FileZone files={files} setFiles={setFiles} />
+              </Box>
+            )}
+
+          </CardContent>
+
+          {/* Footer Actions */}
+          <Box sx={{ p: 3, bgcolor: '#F8FAFC', borderTop: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Button startIcon={<SaveIcon />} sx={{ color: '#64748B', fontWeight: 600 }} onClick={() => setSnack({ open: true, msg: 'Draft saved successfully.', type: 'success' })}>Save Draft</Button>
+            <Box sx={{ display: 'flex', gap: 2 }}>
+              {activeStep > 0 && <Button onClick={handleBack} sx={{ color: '#475569', fontWeight: 600 }}>Back</Button>}
+              {activeStep < STEPS.length - 1 ? (
+                <Button variant="contained" onClick={handleNext} sx={{ bgcolor: '#0277BD', px: 4, borderRadius: 2, fontWeight: 700, '&:hover': { bgcolor: '#01579B' } }}>Next</Button>
+              ) : (
+                <>
+                  <Button variant="outlined" startIcon={<ViewIcon />} onClick={() => setPreviewOpen(true)} sx={{ borderColor: '#0277BD', color: '#0277BD', borderRadius: 2, fontWeight: 700 }}>Preview</Button>
+                  <Button variant="contained" startIcon={<SendIcon />} onClick={handleSubmit} sx={{ bgcolor: '#10B981', px: 4, borderRadius: 2, fontWeight: 700, '&:hover': { bgcolor: '#059669' } }}>Submit</Button>
+                </>
+              )}
+            </Box>
+          </Box>
+        </Card>
+      </Box>
+
+      {/* Preview Dialog */}
+      <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3, bgcolor: '#F9FAFB' } }}>
+        <DialogTitle sx={{ borderBottom: '1px solid #E5E7EB', bgcolor: '#fff' }}>
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>Submission Preview</Typography>
+        </DialogTitle>
+        <DialogContent sx={{ p: 4 }}>
+          <Grid container spacing={4}>
+            <Grid item xs={12}><Typography variant="overline" sx={{ color: '#64748B', fontWeight: 800 }}>Submission Details</Typography><Typography variant="h5" sx={{ fontWeight: 800, mt: 1 }}>{formData.title || 'Untitled'}</Typography><Typography sx={{ color: '#0277BD', fontWeight: 700, mt: 0.5 }}>{formData.submissionType}</Typography></Grid>
+            <Grid item xs={12}><Typography variant="overline" sx={{ color: '#64748B', fontWeight: 800 }}>Abstract</Typography><Typography variant="body1" sx={{ mt: 1, whiteSpace: 'pre-wrap' }}>{formData.abstract || 'No abstract provided.'}</Typography></Grid>
+            <Grid item xs={12} sm={6}><Typography variant="overline" sx={{ color: '#64748B', fontWeight: 800 }}>Employee Info</Typography><Typography variant="body2" sx={{ fontWeight: 700, mt: 1 }}>{formData.name}</Typography><Typography variant="body2">{formData.employeeCode}</Typography></Grid>
+            <Grid item xs={12} sm={6}><Typography variant="overline" sx={{ color: '#64748B', fontWeight: 800 }}>Organization</Typography><Typography variant="body2" sx={{ fontWeight: 700, mt: 1 }}>Dept: {DEPARTMENTS.find(d => d.id === formData.department)?.label || formData.department}</Typography><Typography variant="body2">Class: {formData.classification}</Typography></Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, borderTop: '1px solid #E5E7EB', bgcolor: '#fff' }}>
+          <Button onClick={() => setPreviewOpen(false)} sx={{ color: '#475569', fontWeight: 700 }}>Edit Details</Button>
+          <Button variant="contained" onClick={handleSubmit} sx={{ bgcolor: '#10B981', fontWeight: 700, px: 4, borderRadius: 2 }}>Confirm & Submit</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar open={snack.open} autoHideDuration={4000} onClose={() => setSnack(prev => ({ ...prev, open: false }))} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert severity={snack.type} variant="filled" sx={{ borderRadius: 2, fontWeight: 600 }}>{snack.msg}</Alert>
       </Snackbar>
     </Box>
   );
